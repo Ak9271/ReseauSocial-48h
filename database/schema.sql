@@ -1,0 +1,145 @@
+-- Reset
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS likes;
+DROP TABLE IF EXISTS comments;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS follows;
+DROP TABLE IF EXISTS posts;
+DROP TABLE IF EXISTS jobs;
+DROP TABLE IF EXISTS news;
+DROP TABLE IF EXISTS users;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- USERS
+CREATE TABLE users (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  nom VARCHAR(50) NOT NULL,
+  prenom VARCHAR(50) NOT NULL,
+  formation VARCHAR(100),
+  campus VARCHAR(100),
+  promotion VARCHAR(10),
+  profile_picture VARCHAR(255),
+  banner_picture VARCHAR(255),
+  email VARCHAR(100) NOT NULL UNIQUE,
+  password TEXT NOT NULL,
+  bio TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+DELIMITER $$
+
+CREATE TRIGGER users_email_domain_check_before_insert
+BEFORE INSERT ON users
+FOR EACH ROW
+BEGIN
+  IF NEW.email IS NULL OR LOWER(NEW.email) NOT REGEXP '^[^@]+@ynov\\.com$' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Seules les adresses @ynov.com sont autorisees';
+  END IF;
+
+  IF NEW.password IS NULL OR NEW.password NOT REGEXP '^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Le mot de passe doit etre stocke en hash bcrypt';
+  END IF;
+END$$
+
+CREATE TRIGGER users_email_domain_check_before_update
+BEFORE UPDATE ON users
+FOR EACH ROW
+BEGIN
+  IF NEW.email IS NULL OR LOWER(NEW.email) NOT REGEXP '^[^@]+@ynov\\.com$' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Seules les adresses @ynov.com sont autorisees';
+  END IF;
+
+  IF NEW.password IS NULL OR NEW.password NOT REGEXP '^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Le mot de passe doit etre stocke en hash bcrypt';
+  END IF;
+END$$
+
+DELIMITER ;
+
+-- POSTS
+CREATE TABLE posts (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL,
+  content TEXT,
+  image_path VARCHAR(255),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- COMMENTS
+CREATE TABLE comments (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  post_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- LIKES
+CREATE TABLE likes (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL,
+  post_id BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  
+  UNIQUE (user_id, post_id),
+  
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- FOLLOWS
+CREATE TABLE follows (
+  follower_id BIGINT UNSIGNED NOT NULL,
+  following_id BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  
+  PRIMARY KEY (follower_id, following_id),
+  
+  FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (following_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- MESSAGES
+CREATE TABLE messages (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sender_id BIGINT UNSIGNED NOT NULL,
+  receiver_id BIGINT UNSIGNED NOT NULL,
+  content TEXT NOT NULL,
+  image_path VARCHAR(255),
+  image_paths TEXT,
+  shared_post_id BIGINT UNSIGNED,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  
+  FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (shared_post_id) REFERENCES posts(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- NEWS
+CREATE TABLE news (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- JOBS
+CREATE TABLE jobs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(255) NOT NULL,
+  description TEXT NOT NULL,
+  company VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
